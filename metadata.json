@@ -1,0 +1,10 @@
+{
+  "name": "Remix Actas Elyon Yireh",
+  "description": "Aplicación PWA institucional para grabación, generación con IA y exportación oficial de actas de reunión según formato Elyon Yireh. Desarrollado por Yesith Carvajalino.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

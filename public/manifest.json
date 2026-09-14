@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "Actas Elyon Yireh - Gestión Oficial",
+  "short_name": "Actas EY",
+  "description": "Aplicación institucional de actas de reunión oficiales para Elyon Yireh. Desarrollado por Yesith Carvajalino.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    {
+      "src": "/logo-elyon.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo-elyon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo-elyon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
