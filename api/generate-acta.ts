@@ -1,4 +1,4 @@
-import { processGenerateActa } from '../lib/actaService';
+import { processGenerateActa } from '../lib/actaService.js';
 
 export const config = {
   api: {
