@@ -379,7 +379,31 @@ REGLAS INSTITUCIONALES OBLIGATORIAS:
     }
   };
 
-  // Step 1: Transcribe audio using gemini-3.5-transcribe if needed
+  // Helper to format Gemini API error messages cleanly without raw JSON dumps
+  const cleanGeminiErrorMessage = (err: any): string => {
+    const raw = err?.message || String(err);
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed?.error?.message) {
+        if (parsed.error.code === 503 || parsed.error.status === 'UNAVAILABLE') {
+          return 'Los servidores de Google Gemini están experimentando alta demanda momentánea. Por favor intenta de nuevo en unos segundos.';
+        }
+        if (parsed.error.code === 429 || parsed.error.status === 'RESOURCE_EXHAUSTED') {
+          return 'Límite de solicitudes de la API alcanzado temporalmente. Por favor espera unos momentos e intenta de nuevo.';
+        }
+        return parsed.error.message;
+      }
+    } catch {}
+    if (raw.includes('503') || raw.includes('high demand') || raw.includes('UNAVAILABLE')) {
+      return 'Los servidores de Google Gemini están experimentando alta demanda momentánea. Por favor intenta de nuevo en unos segundos.';
+    }
+    if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED') || raw.includes('quota')) {
+      return 'Límite de solicitudes de la API de Gemini alcanzado. Por favor espera unos momentos e intenta nuevamente.';
+    }
+    return raw;
+  };
+
+  // Step 1: Transcribe audio using resilient model cascade
   if (!effectiveTranscript && hasAudio && audioBase64) {
     let effectiveMime = (audioMimeType || 'audio/webm').split(';')[0].trim().toLowerCase();
     if (effectiveMime === 'audio/x-m4a') effectiveMime = 'audio/mp4';
@@ -391,41 +415,50 @@ REGLAS INSTITUCIONALES OBLIGATORIAS:
       effectiveMime = normalized.mimeType;
     }
 
-    try {
-      console.log(`[actaService] Transcribiendo audio (${effectiveMime}) con gemini-3.5-transcribe...`);
-      const transcribeRes = await ai.models.generateContent({
-        model: 'gemini-3.5-transcribe',
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType: effectiveMime,
-                data: effectiveAudio,
+    const transcriptionModels = ['gemini-3.5-flash', 'gemini-3.5-transcribe', 'gemini-3.5-flash-lite', 'gemini-3.6-flash'];
+    for (const modelName of transcriptionModels) {
+      try {
+        console.log(`[actaService] Transcribiendo audio (${effectiveMime}) con ${modelName}...`);
+        const transcribeRes = await ai.models.generateContent({
+          model: modelName,
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: effectiveMime,
+                  data: effectiveAudio,
+                },
               },
-            },
-            {
-              text: 'Transcribe fielmente las intervenciones, participantes, decisiones y compromisos en este audio de la reunión en español.',
-            },
-          ],
-        },
-      });
+              {
+                text: 'Transcribe fielmente las intervenciones, participantes, decisiones y compromisos en este audio de la reunión en español.',
+              },
+            ],
+          },
+        });
 
-      const extracted = extractTranscription(transcribeRes);
-      if (extracted) {
-        console.log(`[actaService] Audio transcrito exitosamente (${extracted.length} caracteres).`);
-        effectiveTranscript = extracted;
-      } else {
-        console.warn('[actaService] gemini-3.5-transcribe no devolvió texto identificable.');
+        const extracted = extractTranscription(transcribeRes);
+        if (extracted && extracted.length > 5) {
+          console.log(`[actaService] Audio transcrito exitosamente con ${modelName} (${extracted.length} caracteres).`);
+          effectiveTranscript = extracted;
+          break;
+        }
+      } catch (transcribeErr: any) {
+        console.warn(`[actaService] Modelo de transcripción ${modelName} no disponible:`, transcribeErr?.message || transcribeErr);
       }
-    } catch (transcribeErr: any) {
-      console.warn('[actaService] Falló gemini-3.5-transcribe:', transcribeErr?.message);
     }
   }
 
   // Step 2: Structure the official acta with fallback models
   let parsedActa: any = null;
   let lastError: any = null;
-  const structuringModels = ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+  const structuringModels = [
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.6-flash',
+    'gemini-flash-lite-latest',
+    'gemini-3.1-flash-lite',
+    'gemini-3.8-flash',
+  ];
 
   if (effectiveTranscript) {
     const userPrompt = `Transcripción completa de la reunión institucional de Elyon Yireh:\n"""\n${effectiveTranscript}\n"""${
@@ -520,7 +553,7 @@ REGLAS INSTITUCIONALES OBLIGATORIAS:
   // If we still don't have an acta, check if we had any error and throw it
   if (!parsedActa) {
     if (lastError) {
-      throw new Error(`Error en el servicio de IA (Gemini): ${lastError.message || lastError}`);
+      throw new Error(`Error en el servicio de IA (Gemini): ${cleanGeminiErrorMessage(lastError)}`);
     }
     throw new Error('No se detectó voz o audio claro en la grabación. Por favor habla cerca del micrófono e intenta nuevamente.');
   }

@@ -181,10 +181,13 @@ export default function App() {
       showToast('success', '¡Acta oficial generada con éxito según la plantilla!');
     } catch (err: any) {
       console.error('Error generando acta:', err);
-      showToast(
-        'error',
-        err.message || 'No se pudo generar el acta. Por favor verifica los datos o intenta de nuevo.'
-      );
+      let errorMsg = err.message || 'No se pudo generar el acta. Por favor verifica los datos o intenta de nuevo.';
+      if (errorMsg.includes('503') || errorMsg.includes('high demand') || errorMsg.includes('UNAVAILABLE')) {
+        errorMsg = 'Los servidores de Google Gemini están experimentando alta demanda momentánea. Por favor intenta de nuevo en unos segundos.';
+      } else if (errorMsg.includes('429') || errorMsg.includes('quota') || errorMsg.includes('RESOURCE_EXHAUSTED')) {
+        errorMsg = 'Límite de solicitudes de la API alcanzado temporalmente. Por favor espera unos momentos e intenta de nuevo.';
+      }
+      showToast('error', errorMsg);
     } finally {
       setIsProcessingAI(false);
     }
